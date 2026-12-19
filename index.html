@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light}body{margin:0}[hidden]{display:none!important}</style>
+<title>Сетка слов</title>
+<style>
+/* Layout: control panel on the left, printed-puzzle sheets (task + answer key) on the right; stacks on phones. */
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --sheet: #ffffff;
+  --board: #ffffff;
+  --ink: #111111;
+  --muted: #555555;
+  --line: #999999;
+  --grid-line: #bdbdbd;
+  --letter: #111111;
+  --letter-dim: #777777;
+  --accent: #111111;
+  --accent-ink: #ffffff;
+  --accent-soft: #eeeeee;
+  --warn: #333333;
+  --mark-a: 0.36;
+  --f-display: Arial, sans-serif;
+  --f-body: Arial, sans-serif;
+  --f-mono: monospace;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 15px/1.5 var(--f-body);
+  padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button { font: inherit; color: inherit; }
+
+.app { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+
+/* header */
+.top { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.logo { width: 76px; height: 76px; flex: none; border-radius: 16px; background: var(--sheet); border: 1px solid var(--line); padding: 6px; }
+.logo .mark { stroke: var(--accent); }
+.top h1 { font: 700 clamp(28px, 4.4vw, 44px)/1.05 var(--f-display); letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+.top p { margin: 6px 0 0; color: var(--muted); max-width: 52ch; }
+.top-text { min-width: 0; flex: 1 1 280px; }
+
+/* layout */
+.layout { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 899px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 900px) and (min-height: 780px) {
+  .panel { position: sticky; top: calc(16px + env(safe-area-inset-top, 0px)); }
+}
+
+/* control panel */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 22px; }
+.field { display: flex; flex-direction: column; gap: 10px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.field-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.label { font: 600 12px/1.2 var(--f-body); text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); padding: 0; }
+.link { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 2px 0; font-size: 13px; }
+.link:hover { text-decoration: underline; }
+textarea {
+  width: 100%; min-height: 200px; resize: vertical;
+  background: var(--sheet); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+  font: 500 13.5px/1.6 var(--f-mono);
+}
+.hint { margin: 0; font-size: 13px; color: var(--muted); min-height: 1.5em; }
+.hint.warn { color: var(--warn); }
+
+.presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.preset { border: 1px solid var(--line); background: var(--sheet); border-radius: 10px; padding: 6px 11px; cursor: pointer; font: 500 13px/1.2 var(--f-mono); }
+.preset:hover { border-color: var(--accent); }
+.preset[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+.range { display: grid; grid-template-columns: 76px minmax(0, 1fr) 2.4ch; align-items: center; gap: 12px; font-size: 14px; }
+.range output { font: 700 14px var(--f-mono); text-align: right; font-variant-numeric: tabular-nums; }
+input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
+.size-out { font: 700 13px var(--f-mono); color: var(--ink); }
+
+.opt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--sheet); cursor: pointer; }
+.opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.opt input { width: 17px; height: 17px; accent-color: var(--accent); margin: 0; }
+.opt b { font-weight: 600; display: block; line-height: 1.25; }
+.opt small { color: var(--muted); font-size: 12.5px; line-height: 1.3; display: block; }
+.opt .glyph { font: 700 17px var(--f-mono); color: var(--accent); }
+.opts { display: flex; flex-direction: column; gap: 8px; }
+
+.go { border: 0; cursor: pointer; background: var(--accent); color: var(--accent-ink); border-radius: 14px; padding: 15px 18px; font: 500 15px/1 var(--f-display); letter-spacing: -0.01em; transition: transform 0.12s ease, filter 0.12s ease; }
+.go:hover { filter: brightness(1.08); }
+.go:active { transform: translateY(1px); }
+.kbd { font-size: 12px; color: var(--muted); margin: -10px 0 0; text-align: center; }
+
+/* stage */
+.stage { display: flex; flex-direction: column; gap: 16px; min-width: 0; scroll-margin-top: 16px; }
+.stage-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.seg { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); }
+.seg button { border: 0; background: transparent; color: var(--muted); font-weight: 500; padding: 8px 14px; border-radius: 10px; cursor: pointer; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.seed { font: 500 13px var(--f-mono); color: var(--muted); }
+
+.sheets { display: grid; gap: 20px; align-items: start; }
+.sheets[data-mode="both"] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); }
+.sheets[data-mode="puzzle"], .sheets[data-mode="answers"] { grid-template-columns: minmax(0, 760px); }
+.sheets[data-mode="puzzle"] .sheet[data-kind="answers"],
+.sheets[data-mode="answers"] .sheet[data-kind="puzzle"] { display: none; }
+
+.sheet { background: var(--sheet); border: 1px solid var(--line); border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; box-shadow: 0 22px 44px -34px rgba(10, 14, 40, 0.5); }
+.sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.kicker { margin: 0 0 4px; font: 600 11.5px/1.2 var(--f-body); text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); }
+.sheet h2 { margin: 0; font: 700 22px/1.1 var(--f-display); letter-spacing: -0.02em; }
+.ghost { border: 1px solid var(--line); background: transparent; border-radius: 10px; padding: 7px 12px; font-size: 13px; cursor: pointer; color: var(--ink); white-space: nowrap; }
+.ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+.board { background: var(--board); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
+.board svg { display: block; width: 100%; height: auto; }
+.gl { stroke: var(--grid-line); stroke-width: 1; fill: none; }
+.lt { font-family: var(--f-mono); font-weight: 700; font-size: 23px; fill: var(--letter); text-anchor: middle; }
+.lt.dim { font-weight: 500; fill: var(--letter-dim); }
+.mark { stroke-width: 29; stroke-linecap: round; stroke-opacity: var(--mark-a); fill: none; }
+
+.bank { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px 14px; font: 500 14px/1.3 var(--f-mono); letter-spacing: 0.04em; }
+.bank.key { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+.bank li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bank .sw { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.bank .arr { color: var(--muted); font-weight: 700; }
+.bank small { color: var(--muted); font-size: 12px; margin-left: auto; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.sheet-foot { margin: 0; font-size: 12.5px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 12px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.empty { margin: 0; padding: 40px 20px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 20px; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+@media print {
+  body { background: #fff; padding: 0; }
+  .top, .panel, .stage-bar, .ghost { display: none !important; }
+  .layout { display: block; }
+  .sheet { box-shadow: none; break-inside: avoid; }
+}
+
+/* Этап 1: минимальное чёрно-белое оформление */
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --sheet: #ffffff;
+  --board: #ffffff;
+  --ink: #111111;
+  --muted: #555555;
+  --line: #999999;
+  --grid-line: #bdbdbd;
+  --letter: #111111;
+  --letter-dim: #777777;
+  --accent: #111111;
+  --accent-ink: #ffffff;
+  --accent-soft: #eeeeee;
+  --warn: #333333;
+  --f-display: Arial, sans-serif;
+  --f-body: Arial, sans-serif;
+  --f-mono: monospace;
+}
+body { background:#fff; color:#111; font: 14px/1.45 Arial,sans-serif; padding:16px; }
+.app { max-width:1100px; gap:16px; }
+.top { gap:0; }
+.top h1 { font: bold 28px/1.2 Arial,sans-serif; letter-spacing:0; }
+.top p { color:#444; }
+.layout { gap:16px; }
+.panel,.sheet,.stage { background:#fff; border:1px solid #999; border-radius:0; box-shadow:none; }
+.panel { padding:14px; gap:14px; }
+.field { border-radius:0; }
+textarea,input,button,.preset,.seg button { border-radius:0 !important; box-shadow:none !important; }
+button,.go,.preset,.seg button { background:#fff; color:#111; border:1px solid #555; }
+.go:hover,.preset:hover,.seg button[aria-pressed="true"] { background:#111; color:#fff; }
+textarea { border:1px solid #777; background:#fff; color:#111; }
+.stage-bar { border-bottom:1px solid #999; }
+.sheets { gap:12px; }
+.sheet { padding:12px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="top">
+    <div class="top-text">
+      <h1>Сетка слов</h1>
+      <p>Г.</p>
+    </div>
+  </header>
+
+  <div class="layout">
+    <form class="panel" id="form" autocomplete="off">
+      <div class="field">
+        <div class="field-head">
+          <label class="label" for="words">Слова</label>
+          <button type="button" class="link" id="clear">Очистить</button>
+        </div>
+        <textarea id="words" spellcheck="false" autocapitalize="off" aria-describedby="wordStatus"></textarea>
+        <p class="hint" id="wordStatus" role="status" aria-live="polite"></p>
+      </div>
+
+     
+        <label class="range" for="w"><span>Ширина</span><input type="range" id="w" min="10" max="10" value="10"><output id="wOut" for="w">10</output></label>
+        <label class="range" for="h"><span>Высота</span><input type="range" id="h" min="10" max="10" value="10"><output id="hOut" for="h">10</output></label>
+      </div>
+
+      <fieldset class="field">
+        <legend class="label" style="padding:0;margin-bottom:10px">Направления</legend>
+        <div class="opts">
+          <label class="opt"><input type="checkbox" id="dirH" checked><span><b>Горизонтально</b><small>слева направо</small></span><span class="glyph" aria-hidden="true">→</span></label>
+          <label class="opt"><input type="checkbox" id="dirV" checked><span><b>Вертикально</b><small>сверху вниз</small></span><span class="glyph" aria-hidden="true">↓</span></label>
+          <label class="opt"><input type="checkbox" id="dirD" checked><span><b>Диагонально</b><small>слева направо, вверх и вниз</small></span><span class="glyph" aria-hidden="true">↗ ↘</span></label>
+        </div>
+      </fieldset>
+
+      <label class="opt" style="grid-template-columns:auto minmax(0,1fr)"><input type="checkbox" id="bankOn" checked><span><b>Список слов под сеткой</b><small></small></span></label>
+
+      <button type="submit" class="go">Сгенерировать</button>
+      <p class="kbd"></p>
+    </form>
+
+    <main class="stage" id="stage">
+      <div class="stage-bar">
+        <div class="seg" role="group" aria-label="Что показать" id="seg">
+          <button type="button" data-mode="puzzle" aria-pressed="false">Без ответов</button>
+          <button type="button" data-mode="answers" aria-pressed="false">С ответами</button>
+          <button type="button" data-mode="both" aria-pressed="true">Оба</button>
+        </div>
+        <span class="seed" id="seedOut"></span>
+      </div>
+      <div class="sheets" id="sheets" data-mode="both"></div>
+    </main>
+  </div>
+</div>
+
+<script id="engine">
+/* ---- puzzle engine (no DOM access) ---- */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function plural(n) {
+  const a = n % 10, b = n % 100;
+  if (a === 1 && b !== 11) return 'слово';
+  if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return 'слова';
+  return 'слов';
+}
+
+function parseWords(text) {
+  const sep = /[\n,;]/.test(text) ? /[\n,;]+/ : /\s+/;
+  const seen = new Set(), words = [], skipped = [];
+  for (const raw of text.split(sep)) {
+    const t = raw.trim();
+    if (!t) continue;
+    const w = t.toUpperCase().replace(/[^A-Z]/g, '');
+    if (w.length < 2) { skipped.push(t); continue; }
+    if (seen.has(w)) continue;
+    seen.add(w); words.push(w);
+  }
+  return { words, skipped };
+}
+
+function countOcc(grid, word, W, H, dirs) {
+  let c = 0; const n = word.length;
+  for (const [dx, dy] of dirs) {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const ex = x + dx * (n - 1), ey = y + dy * (n - 1);
+      if (ex >= W || ey < 0 || ey >= H) continue;
+      let i = 0;
+      while (i < n && grid[y + dy * i][x + dx * i] === word[i]) i++;
+      if (i === n) c++;
+    }
+  }
+  return c;
+}
+
+/* dirs: array of [dx, dy] with dx in {0,1}, so every word reads left to right / top to bottom */
+function buildPuzzle(words, W, H, dirs, rng) {
+  const maxLen = ([dx, dy]) => (dy === 0 ? W : dx === 0 ? H : Math.min(W, H));
+  const fit = words.filter(w => dirs.some(d => w.length <= maxLen(d)));
+  const tooLong = words.filter(w => !fit.includes(w));
+  let best = null;
+
+  for (let attempt = 0; attempt < 80; attempt++) {
+    const grid = Array.from({ length: H }, () => Array(W).fill(''));
+    const placed = [], failed = [...tooLong];
+    const ord = fit.map(w => [w, rng()])
+      .sort((a, b) => b[0].length - a[0].length || a[1] - b[1]).map(a => a[0]);
+
+    for (const word of ord) {
+      const n = word.length, byDir = [];
+      for (const [dx, dy] of dirs) {
+        const x0max = W - 1 - dx * (n - 1);
+        if (x0max < 0) continue;
+        let y0min = 0, y0max = H - 1;
+        if (dy === 1) y0max = H - n; else if (dy === -1) y0min = n - 1;
+        if (y0max < y0min) continue;
+        const c = [];
+        for (let y = y0min; y <= y0max; y++) for (let x = 0; x <= x0max; x++) {
+          let ok = true, ov = 0;
+          for (let i = 0; i < n; i++) {
+            const g = grid[y + dy * i][x + dx * i];
+            if (g === '') continue;
+            if (g !== word[i]) { ok = false; break; }
+            ov++;
+          }
+          if (ok && ov < n) c.push({ x, y, dx, dy });
+        }
+        if (c.length) byDir.push(c);
+      }
+      if (!byDir.length) { failed.push(word); continue; }
+      const list = byDir[Math.floor(rng() * byDir.length)];
+      const m = list[Math.floor(rng() * list.length)];
+      for (let i = 0; i < n; i++) grid[m.y + m.dy * i][m.x + m.dx * i] = word[i];
+      placed.push({ word, x: m.x, y: m.y, dx: m.dx, dy: m.dy });
+    }
+    if (!best || placed.length > best.placed.length) best = { grid, placed, failed };
+    if (failed.length === tooLong.length) break;
+  }
+
+  const { grid, placed, failed } = best;
+  const isWord = Array.from({ length: H }, () => Array(W).fill(false));
+  for (const m of placed) for (let i = 0; i < m.word.length; i++) isWord[m.y + m.dy * i][m.x + m.dx * i] = true;
+
+  const base = placed.map(m => countOcc(grid, m.word, W, H, dirs));
+  const POOL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZAEIOURSTLN';
+  for (let t = 0; t < 40; t++) {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!isWord[y][x]) grid[y][x] = POOL[Math.floor(rng() * POOL.length)];
+    }
+    if (placed.every((m, i) => countOcc(grid, m.word, W, H, dirs) === base[i])) break;
+  }
+  return { W, H, grid, placed, failed, isWord };
+}
+</script>
+
+<script>
+(function () {
+  var C = 40;
+  var ARROW = { '1,0': '', '0,1': '', '1,1': '', '1,-1': '' };
+  var STORE = 'setka-slov.v1';
+  var $ = function (id) { return document.getElementById(id); };
+  var el = {
+    form: $('form'), words: $('words'), status: $('wordStatus'),
+dH: $('dirH'), dV: $('dirV'), dD: $('dirD'), bank: $('bankOn'),
+sheets: $('sheets'), seed: $('seedOut'), stage: $('stage'), seg: $('seg')
+  };
+  var state = { puzzle: null, mode: 'both' };
+
+  function hue(i) { return 'hsl(' + Math.round((i * 137.508 + 215) % 360) + ',78%,56%)'; }
+
+  function readDirs() {
+    var d = [];
+    if (el.dH.checked) d.push([1, 0]);
+    if (el.dV.checked) d.push([0, 1]);
+    if (el.dD.checked) { d.push([1, 1]); d.push([1, -1]); }
+    return d;
+  }
+
+  function setStatus(text, warn) {
+    el.status.textContent = text;
+    el.status.classList.toggle('warn', !!warn);
+  }
+
+ 
+  function save() {
+    try {
+      localStorage.setItem(STORE, JSON.stringify({
+  words: el.words.value,
+  h1: el.dH.checked,
+  v1: el.dV.checked,
+  d1: el.dD.checked,
+  bank: el.bank.checked
+}));
+      
+    } catch (e) {}
+  }
+  function restore() {
+    try {
+      var s = JSON.parse(localStorage.getItem(STORE) || 'null');
+      if (!s) return;
+      if (typeof s.words === 'string') el.words.value = s.words;
+   
+      el.dH.checked = s.h1 !== false; el.dV.checked = s.v1 !== false; el.dD.checked = s.d1 !== false;
+      el.bank.checked = s.bank !== false;
+    } catch (e) {}
+  }
+
+  function boardSVG(p, answers) {
+    var W = p.W, H = p.H, s = '';
+    s += '<svg viewBox="0 0 ' + (W * C) + ' ' + (H * C) + '" role="img" aria-label="Сетка букв ' + W + ' на ' + H + '">';
+    var d = '', x, y;
+    for (x = 1; x < W; x++) d += 'M' + (x * C) + ' 0V' + (H * C);
+    for (y = 1; y < H; y++) d += 'M0 ' + (y * C) + 'H' + (W * C);
+    s += '<path class="gl" d="' + d + '"/>';
+    if (answers) {
+      p.placed.forEach(function (m) {
+        var n = m.word.length - 1;
+        s += '<line class="mark" x1="' + ((m.x + 0.5) * C) + '" y1="' + ((m.y + 0.5) * C) +
+          '" x2="' + ((m.x + m.dx * n + 0.5) * C) + '" y2="' + ((m.y + m.dy * n + 0.5) * C) +
+          '" style="stroke:' + m.color + '"/>';
+      });
+    }
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      var dim = answers && !p.isWord[y][x];
+      s += '<text class="lt' + (dim ? ' dim' : '') + '" x="' + ((x + 0.5) * C) + '" y="' + ((y + 0.5) * C) + '" dy=".35em">' + p.grid[y][x] + '</text>';
+    }
+    return s + '</svg>';
+  }
+
+  function sheetHTML(kind, p, sorted, bankOn) {
+    var n = p.placed.length;
+    var meta = p.W + ' × ' + p.H + ' · ' + n + ' ' + plural(n) + ' · №' + p.seed;
+    var isAns = kind === 'answers';
+    var list = '';
+    if (isAns) {
+      list = '<ul class="bank key">' + sorted.map(function (m) {
+        return '<li><i class="sw" style="background:' + m.color + '"></i><span>' + m.word + '</span>' +
+          '<span class="arr" aria-hidden="true">' + ARROW[m.dx + ',' + m.dy] + '</span><small>' + (m.x + 1) + ', ' + (m.y + 1) + '</small></li>';
+      }).join('') + '</ul>';
+    } else if (bankOn) {
+      list = '<ul class="bank">' + sorted.map(function (m) { return '<li>' + m.word + '</li>'; }).join('') + '</ul>';
+    }
+    return '<article class="sheet" data-kind="' + kind + '">' +
+      '<div class="sheet-head"><div><p class="kicker">' + (isAns ? 'Где спрятаны слова' : 'Найди ' + n + ' ' + plural(n)) + '</p>' +
+      '<h2>' + (isAns ? 'Ответы' : 'Задание') + '</h2></div>' +
+      '<button type="button" class="ghost copy" data-copy="' + kind + '">Копировать</button></div>' +
+      '<div class="board">' + boardSVG(p, isAns) + '</div>' + list +
+      '<p class="sheet-foot"><span>' + meta + '</span>' + (isAns ? '<span>Цифры: столбец, строка начала слова</span>' : '') + '</p></article>';
+  }
+
+  function render() {
+    var p = state.puzzle;
+    if (!p) return;
+    var sorted = p.placed.slice().sort(function (a, b) { return a.word < b.word ? -1 : 1; });
+    el.sheets.innerHTML = sheetHTML('puzzle', p, sorted, el.bank.checked) + sheetHTML('answers', p, sorted, true);
+    el.sheets.dataset.mode = state.mode;
+    el.seed.textContent = 'Вариант №' + p.seed;
+  }
+
+  function renderEmpty(msg) {
+    state.puzzle = null;
+    el.sheets.innerHTML = '<p class="empty">' + msg + '</p>';
+    el.seed.textContent = '';
+  }
+
+  function generate(user) {
+    var parsed = parseWords(el.words.value);
+    var W = 10, H = 10, dirs = readDirs();
+    if (!parsed.words.length) {
+      setStatus('Добавьте хотя бы одно слово из английских букв.', true);
+      renderEmpty('Введите слова слева и нажмите «Сгенерировать».');
+      return;
+    }
+    if (!dirs.length) {
+      setStatus('Выберите хотя бы одно направление.', true);
+      renderEmpty('Включите хотя бы одно направление, чтобы разместить слова.');
+      return;
+    }
+    var seed = Math.floor(Math.random() * 90000) + 10000;
+    var p = buildPuzzle(parsed.words, W, H, dirs, mulberry32(seed));
+    p.seed = seed;
+    p.placed.forEach(function (m, i) { m.color = hue(i); });
+    state.puzzle = p;
+    render();
+
+    var msg = p.placed.length + ' из ' + parsed.words.length + ' ' + plural(parsed.words.length) + ' на поле.';
+    if (p.failed.length) {
+      msg = 'Не поместились: ' + p.failed.join(', ') + '. Увеличьте поле или включите больше направлений.';
+    } else if (parsed.skipped.length) {
+      msg += ' Пропущено: ' + parsed.skipped.join(', ') + '.';
+    }
+    setStatus(msg, p.failed.length > 0);
+    save();
+
+    if (user && window.matchMedia('(max-width: 899px)').matches) {
+      var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.stage.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    }
+  }
+
+  function buildText(kind) {
+    var p = state.puzzle, rows = [];
+    for (var y = 0; y < p.H; y++) {
+      var r = [];
+      for (var x = 0; x < p.W; x++) r.push(kind === 'answers' && !p.isWord[y][x] ? '·' : p.grid[y][x]);
+      rows.push(r.join(' '));
+    }
+    var words = p.placed.map(function (m) { return m.word; }).sort();
+    return rows.join('\n') + (kind === 'puzzle' && !el.bank.checked ? '' : '\n\n' + words.join(', '));
+  }
+
+  function copyText(text, btn) {
+    function done(ok) {
+      var old = btn.textContent;
+      btn.textContent = ok ? 'Скопировано' : 'Не удалось';
+      setTimeout(function () { btn.textContent = old; }, 1600);
+    }
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      done(ok);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+    } else fallback();
+  }
+
+  /* events */
+  el.form.addEventListener('submit', function (e) { e.preventDefault(); generate(true); });
+  el.words.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); generate(true); }
+  });
+  el.words.addEventListener('input', function () {
+    var n = parseWords(el.words.value).words.length;
+    setStatus(n + ' ' + plural(n), false);
+  });
+  $('clear').addEventListener('click', function () { el.words.value = ''; el.words.focus(); setStatus('0 слов', false); });
+
+  el.bank.addEventListener('change', function () { render(); save(); });
+  el.seg.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-mode]');
+    if (!b) return;
+    state.mode = b.dataset.mode;
+    Array.prototype.forEach.call(el.seg.querySelectorAll('button'), function (x) {
+      x.setAttribute('aria-pressed', String(x === b));
+    });
+    el.sheets.dataset.mode = state.mode;
+  });
+  el.sheets.addEventListener('click', function (e) {
+    var b = e.target.closest('.copy');
+    if (!b || !state.puzzle) return;
+    copyText(buildText(b.dataset.copy), b);
+  });
+  generate(false);
+})();
+</script>
+</body>
+</html>
