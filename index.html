@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Филлвордик</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #edf5ed;
+  --panel: #f8fbf7;
+  --ink: #202820;
+  --muted: #657365;
+  --line: #d3dfd1;
+  --soft: #e7f0e5;
+  --accent: #354b37;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 28px 20px 48px;
+  background: var(--bg); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+button, textarea { font: inherit; }
+button { cursor: pointer; color: inherit; }
+.app { max-width: 1180px; margin: auto; }
+header { margin-bottom: 24px; }
+h1 { margin: 0; font-size: 30px; font-weight: 650; letter-spacing: -.7px; }
+header p { margin: 5px 0 0; color: var(--muted); }
+.layout { display: grid; grid-template-columns: 310px minmax(0,1fr); gap: 24px; align-items: start; }
+.panel, .sheet { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.panel { padding: 18px; display: flex; flex-direction: column; gap: 20px; }
+.field { display: flex; flex-direction: column; gap: 9px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.field-head { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.label, legend { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+textarea { width:100%; min-height:180px; resize:vertical; padding:11px 12px; border:1px solid var(--line); border-radius:7px; background:#fff; color:var(--ink); font: 13px/1.6 ui-monospace, monospace; }
+.hint { margin:0; color:var(--muted); font-size:12px; min-height:18px; }
+.hint.warn { color:#a33; }
+.link { border:0; background:none; padding:2px 0; color:var(--muted); font-size:13px; }
+.link:hover { color:var(--ink); text-decoration:underline; }
+.sizes { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
+.size-btn { padding:9px 5px; border:1px solid var(--line); border-radius:7px; background:#fff; font-size:13px; }
+.size-btn[aria-pressed="true"] { border-color:#526f54; background:#526f54; color:#fff; }
+.opts { display:flex; flex-direction:column; gap:8px; }
+.opt { display:flex; align-items:center; gap:10px; padding:9px 10px; border:1px solid var(--line); border-radius:7px; cursor:pointer; }
+.opt input { accent-color:#526f54; width:16px; height:16px; margin:0; }
+.opt b { display:block; font-size:14px; font-weight:550; }
+.opt small { display:block; color:var(--muted); font-size:12px; }
+fieldset { border:0; padding:0; margin:0; }
+legend { margin-bottom:9px; }
+.go { width:100%; padding:12px 15px; border:1px solid #526f54; border-radius:7px; background:#526f54; color:#fff; font-weight:600; }
+.go:hover { background:#405b42; }
+.stage { min-width:0; display:flex; flex-direction:column; gap:14px; }
+.stage-bar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+.seg { display:flex; gap:4px; padding:3px; border:1px solid var(--line); border-radius:8px; background:var(--soft); }
+.seg button { border:0; border-radius:5px; padding:7px 11px; background:transparent; color:var(--muted); font-size:13px; }
+.seg button[aria-pressed="true"] { background:#526f54; color:#fff; }
+.seed { color:var(--muted); font:12px ui-monospace,monospace; }
+.sheets { display:grid; gap:16px; align-items:start; }
+.sheets[data-mode="puzzle"], .sheets[data-mode="answers"] { grid-template-columns:minmax(0,760px); }
+.sheets[data-mode="puzzle"] .sheet[data-kind="answers"],
+.sheets[data-mode="answers"] .sheet[data-kind="puzzle"] { display:none; }
+.sheet { padding:16px; display:flex; flex-direction:column; gap:13px; min-width:0; }
+.sheet-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+.kicker { margin:0 0 3px; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
+h2 { margin:0; font-size:20px; font-weight:650; }
+.ghost { border:1px solid var(--line); border-radius:6px; background:#fff; padding:6px 10px; font-size:12px; white-space:nowrap; }
+.ghost:hover { background:var(--soft); }
+.board { padding:8px; border:1px solid var(--line); border-radius:7px; background:#f7faf6; }
+.board svg { display:block; width:100%; height:auto; }
+.gl { stroke:#e3e3e3; stroke-width:1; fill:none; }
+.lt { font-family:ui-monospace,monospace; font-weight:650; font-size:23px; fill:#222; text-anchor:middle; }
+.lt.dim { font-weight:400; fill:#aaa; }
+.mark { stroke-width:29; stroke-linecap:round; stroke-opacity:.34; fill:none; }
+.bank { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:7px 12px; font:13px ui-monospace,monospace; }
+.bank.key { grid-template-columns:repeat(auto-fill,minmax(155px,1fr)); }
+.bank li { display:flex; align-items:center; gap:7px; min-width:0; }
+.bank .sw { width:10px; height:10px; border-radius:50%; flex:none; }
+.bank .arr { color:var(--muted); font-weight:700; }
+.bank small { color:var(--muted); font-size:11px; margin-left:auto; }
+.sheet-foot { margin:0; padding-top:10px; border-top:1px dashed var(--line); color:var(--muted); font-size:11px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.empty { margin:0; padding:36px 18px; text-align:center; color:var(--muted); border:1px dashed var(--line); border-radius:9px; }
+@media(max-width:850px) { .layout { grid-template-columns:1fr; } }
+@media print {
+  body { padding:0; }
+  header,.panel,.stage-bar,.ghost { display:none!important; }
+  .layout { display:block; }
+  .sheet { break-inside:avoid; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header><h1>Филлворд</h1><p>Английский филворд</p></header>
+  <div class="layout">
+    <form class="panel" id="form" autocomplete="off">
+      <div class="field">
+        <div class="field-head"><label class="label" for="words">Слова</label><button type="button" class="link" id="clear">Очистить</button></div>
+        <textarea id="words" spellcheck="false" autocapitalize="off" aria-describedby="wordStatus"></textarea>
+        <p class="hint" id="wordStatus" role="status" aria-live="polite">Введите слова на английском языке.</p>
+      </div>
+      <div class="field">
+        <span class="label">Размер поля</span>
+        <div class="sizes" id="sizes" role="group" aria-label="Размер поля">
+          <button type="button" class="size-btn" data-size="10" aria-pressed="false">10 × 10</button>
+          <button type="button" class="size-btn" data-size="12" aria-pressed="true">12 × 12</button>
+          <button type="button" class="size-btn" data-size="15" aria-pressed="false">15 × 15</button>
+        </div>
+      </div>
+      <fieldset class="field">
+        <legend>Направления</legend>
+        <div class="opts">
+          <label class="opt"><input type="checkbox" id="dirH" checked><span><b>Горизонтально</b><small>Слева направо</small></span></label>
+          <label class="opt"><input type="checkbox" id="dirV" checked><span><b>Вертикально</b><small>Сверху вниз</small></span></label>
+          <label class="opt"><input type="checkbox" id="dirD" checked><span><b>Диагонально</b><small>Вверх и вниз</small></span></label>
+        </div>
+      </fieldset>
+      <label class="opt"><input type="checkbox" id="bankOn" checked><span><b>Показывать список слов</b></span></label>
+      <button type="submit" class="go">Сгенерировать</button>
+    </form>
+    <main class="stage" id="stage">
+      <div class="stage-bar">
+        <div class="seg" role="group" aria-label="Что показать" id="seg">
+          <button type="button" data-mode="puzzle" aria-pressed="true">Без ответов</button>
+          <button type="button" data-mode="answers" aria-pressed="false">С ответами</button>
+        </div>
+        <span class="seed" id="seedOut"></span>
+      </div>
+      <div class="sheets" id="sheets" data-mode="puzzle"></div>
+    </main>
+  </div>
+</div>
+<script>
+// Основные настройки
+var size = 12;
+var puzzle = null;
+var mode = 'puzzle';
+var colors = ['#e74c3c', '#3498db', '#27ae60', '#9b59b6', '#e67e22', '#16a085', '#d35400', '#2c3e50'];
+
+function get(id) {
+    return document.getElementById(id);
+}
+
+function getWords() {
+    var text = get('words').value.toUpperCase();
+    var parts = text.split(/[\s,;]+/);
+    var words = [];
+
+    for (var i = 0; i < parts.length; i++) {
+        var word = parts[i].replace(/[^A-Z]/g, '');
+        if (word.length > 1 && words.indexOf(word) === -1) {
+            words.push(word);
+        }
+    }
+    return words;
+}
+
+function getDirections() {
+    var directions = [];
+    if (get('dirH').checked) directions.push([1, 0]);
+    if (get('dirV').checked) directions.push([0, 1]);
+    if (get('dirD').checked) {
+        directions.push([1, 1]);
+        directions.push([1, -1]);
+    }
+    return directions;
+}
+
+function canPut(grid, word, x, y, dx, dy, width, height) {
+    for (var i = 0; i < word.length; i++) {
+        var nx = x + dx * i;
+        var ny = y + dy * i;
+        if (nx < 0 || nx >= width || ny < 0 || ny >= height) return false;
+        if (grid[ny][nx] !== '' && grid[ny][nx] !== word[i]) return false;
+    }
+    return true;
+}
+
+function makePuzzle(words, width, height, directions) {
+    var grid = [];
+    var placed = [];
+    var failed = [];
+
+    for (var y = 0; y < height; y++) {
+        grid[y] = [];
+        for (var x = 0; x < width; x++) grid[y][x] = '';
+    }
+
+    // Сначала пробуем размещать длинные слова
+    words.sort(function(a, b) { return b.length - a.length; });
+
+    for (var w = 0; w < words.length; w++) {
+        var word = words[w];
+        var options = [];
+
+        for (var d = 0; d < directions.length; d++) {
+            var dx = directions[d][0];
+            var dy = directions[d][1];
+            for (var y = 0; y < height; y++) {
+                for (var x = 0; x < width; x++) {
+                    if (canPut(grid, word, x, y, dx, dy, width, height)) {
+                        options.push({x: x, y: y, dx: dx, dy: dy});
+                    }
+                }
+            }
+        }
+
+        if (options.length === 0) {
+            failed.push(word);
+        } else {
+            var place = options[Math.floor(Math.random() * options.length)];
+            for (var i = 0; i < word.length; i++) {
+                grid[place.y + place.dy * i][place.x + place.dx * i] = word[i];
+            }
+            placed.push({word: word, x: place.x, y: place.y, dx: place.dx, dy: place.dy});
+        }
+    }
+
+    // Заполняем пустые клетки случайными буквами
+    var letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    for (var y = 0; y < height; y++) {
+        for (var x = 0; x < width; x++) {
+            if (grid[y][x] === '') {
+                grid[y][x] = letters[Math.floor(Math.random() * letters.length)];
+            }
+        }
+    }
+
+    return {width: width, height: height, grid: grid, placed: placed, failed: failed};
+}
+
+function makeBoard(p, showAnswers) {
+    var cell = 40;
+    var svg = '<svg viewBox="0 0 ' + (p.width * cell) + ' ' + (p.height * cell) + '">';
+
+    // Линии таблицы
+    for (var x = 1; x < p.width; x++) {
+        svg += '<line x1="' + (x * cell) + '" y1="0" x2="' + (x * cell) + '" y2="' + (p.height * cell) + '" class="gl" />';
+    }
+    for (var y = 1; y < p.height; y++) {
+        svg += '<line x1="0" y1="' + (y * cell) + '" x2="' + (p.width * cell) + '" y2="' + (y * cell) + '" class="gl" />';
+    }
+
+    if (showAnswers) {
+        for (var i = 0; i < p.placed.length; i++) {
+            var word = p.placed[i];
+            var last = word.word.length - 1;
+            var x1 = (word.x + 0.5) * cell;
+            var y1 = (word.y + 0.5) * cell;
+            var x2 = (word.x + word.dx * last + 0.5) * cell;
+            var y2 = (word.y + word.dy * last + 0.5) * cell;
+            svg += '<line class="mark" stroke="' + colors[i % colors.length] + '" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" />';
+        }
+    }
+
+    for (var y = 0; y < p.height; y++) {
+        for (var x = 0; x < p.width; x++) {
+            svg += '<text class="lt" x="' + ((x + 0.5) * cell) + '" y="' + ((y + 0.5) * cell) + '" dy=".35em">' + p.grid[y][x] + '</text>';
+        }
+    }
+    svg += '</svg>';
+    return svg;
+}
+
+function showPuzzle() {
+    if (!puzzle) return;
+    var html = '';
+    var sorted = puzzle.placed.slice();
+    sorted.sort(function(a, b) { return a.word.localeCompare(b.word); });
+
+    html += '<article class="sheet"><div class="sheet-head"><div><p class="kicker">' + (mode === 'answers' ? 'Где спрятаны слова' : 'Найди ' + puzzle.placed.length + ' слов') + '</p><h2>' + (mode === 'answers' ? 'Ответы' : 'Задание') + '</h2></div><button type="button" class="ghost" id="copy">Копировать</button></div>';
+    html += '<div class="board">' + makeBoard(puzzle, mode === 'answers') + '</div>';
+
+    if (get('bankOn').checked || mode === 'answers') {
+        html += '<ul class="bank">';
+        for (var i = 0; i < sorted.length; i++) {
+            if (mode === 'answers') {
+                var arrow = '';
+                if (sorted[i].dx === 0) arrow = '';
+                if (sorted[i].dx === 1 && sorted[i].dy === 1) arrow = '';
+                if (sorted[i].dx === 1 && sorted[i].dy === -1) arrow = '';
+                html += '<li><span class="sw" style="background:' + colors[i % colors.length] + '"></span>' + sorted[i].word + ' ' + arrow + ' (' + (sorted[i].x + 1) + ', ' + (sorted[i].y + 1) + ')</li>';
+            } else {
+                html += '<li>' + sorted[i].word + '</li>';
+            }
+        }
+        html += '</ul>';
+    }
+    html += '<p class="sheet-foot">Размер: ' + puzzle.width + ' × ' + puzzle.height + ' · Слов: ' + puzzle.placed.length + '</p></article>';
+    get('sheets').innerHTML = html;
+    get('sheets').dataset.mode = mode;
+
+    get('copy').addEventListener('click', copyPuzzle);
+}
+
+function copyPuzzle() {
+    var text = '';
+    for (var y = 0; y < puzzle.height; y++) {
+        text += puzzle.grid[y].join(' ') + '\n';
+    }
+    text += '\n';
+    for (var i = 0; i < puzzle.placed.length; i++) text += puzzle.placed[i].word + '\n';
+
+    if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(function() {
+            get('copy').textContent = 'Скопировано';
+        });
+    } else {
+        var area = document.createElement('textarea');
+        area.value = text;
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand('copy');
+        area.remove();
+        get('copy').textContent = 'Скопировано';
+    }
+}
+
+function saveSettings() {
+    var data = {
+        words: get('words').value,
+        size: size,
+        horizontal: get('dirH').checked,
+        vertical: get('dirV').checked,
+        diagonal: get('dirD').checked,
+        bank: get('bankOn').checked
+    };
+    localStorage.setItem('setka-slov-simple', JSON.stringify(data));
+}
+
+function updateSizeButtons() {
+    var buttons = document.querySelectorAll('.size-btn');
+    for (var i = 0; i < buttons.length; i++) {
+        buttons[i].setAttribute('aria-pressed', buttons[i].dataset.size == size ? 'true' : 'false');
+    }
+}
+
+function generate() {
+    var words = getWords();
+    var directions = getDirections();
+    var status = get('wordStatus');
+
+    if (words.length === 0) {
+        status.textContent = 'Введите хотя бы одно английское слово.';
+        status.classList.add('warn');
+        get('sheets').innerHTML = '<p class="empty">Введите слова слева и нажмите «Сгенерировать».</p>';
+        return;
+    }
+    if (directions.length === 0) {
+        status.textContent = 'Выберите хотя бы одно направление.';
+        status.classList.add('warn');
+        return;
+    }
+
+    puzzle = makePuzzle(words, size, size, directions);
+    showPuzzle();
+
+    if (puzzle.failed.length > 0) {
+        status.textContent = 'Не поместились слова: ' + puzzle.failed.join(', ') + '. Попробуйте увеличить поле.';
+        status.classList.add('warn');
+    } else {
+        status.textContent = 'Готово. Размещено слов: ' + puzzle.placed.length;
+        status.classList.remove('warn');
+    }
+    saveSettings();
+}
+
+get('form').addEventListener('submit', function(event) {
+    event.preventDefault();
+    generate();
+});
+
+get('clear').addEventListener('click', function() {
+    get('words').value = '';
+    get('wordStatus').textContent = '0 слов';
+    saveSettings();
+});
+
+get('sizes').addEventListener('click', function(event) {
+    if (event.target.dataset.size) {
+        size = Number(event.target.dataset.size);
+        updateSizeButtons();
+        saveSettings();
+    }
+});
+
+get('seg').addEventListener('click', function(event) {
+    if (event.target.dataset.mode) {
+        mode = event.target.dataset.mode;
+        var buttons = get('seg').querySelectorAll('button');
+        for (var i = 0; i < buttons.length; i++) {
+            buttons[i].setAttribute('aria-pressed', buttons[i].dataset.mode === mode ? 'true' : 'false');
+        }
+        showPuzzle();
+    }
+});
+
+get('bankOn').addEventListener('change', function() {
+    showPuzzle();
+    
+});
+
+get('words').addEventListener('input', function() {
+    get('wordStatus').textContent = 'Слов: ' + getWords().length;
+});
+
+
+
+updateSizeButtons();
+generate();
+</script>
+</body>
+</html>
