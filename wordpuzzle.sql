@@ -1,14 +1,8 @@
--- English Vocabulary Database
--- Generated from english-vocabulary-by-topic (1).csv
--- MySQL 8.0+ | 2,525 source records
--- Run this script in MySQL Workbench.
 
 CREATE DATABASE IF NOT EXISTS `english_vocabulary`
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 USE `english_vocabulary`;
-
--- Recreate tables so the script can be run again without duplicate data.
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS `puzzle_words`;
 DROP TABLE IF EXISTS `puzzles`;
@@ -68,7 +62,7 @@ CREATE TABLE `vocabulary_entries` (
   CONSTRAINT `fk_entries_topic` FOREIGN KEY (`topic_id`) REFERENCES `topics` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Temporary import table: it keeps the original CSV columns.
+
 CREATE TABLE `csv_source` (
   `topic` VARCHAR(150) NOT NULL,
   `level` VARCHAR(2) NOT NULL,
@@ -79,7 +73,7 @@ CREATE TABLE `csv_source` (
   `url` VARCHAR(1000) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Load all records from the supplied CSV.
+
 INSERT INTO `csv_source` (`topic`, `level`, `word`, `part_of_speech`, `meaning`, `example`, `url`) VALUES
   ('Animals and pets', 'A1', 'pet', 'noun', 'an animal you keep at home', 'Do you have a pet?', 'https://englishcue.app/english-vocabulary/animals-and-pets-a1'),
   ('Animals and pets', 'A1', 'dog', 'noun', 'an animal people keep as a pet or to guard a house', 'My dog loves to play.', 'https://englishcue.app/english-vocabulary/animals-and-pets-a1'),
@@ -2607,7 +2601,7 @@ INSERT INTO `csv_source` (`topic`, `level`, `word`, `part_of_speech`, `meaning`,
   ('Work and jobs', 'B2', 'entrepreneur', 'noun', 'a person who starts their own business', 'She''s a young entrepreneur with three companies.', 'https://englishcue.app/english-vocabulary/work-and-jobs-b2'),
   ('Work and jobs', 'B2', 'remote work', 'noun', 'working from a place outside the office, usually from home', 'Remote work became normal after 2020.', 'https://englishcue.app/english-vocabulary/work-and-jobs-b2');
 
--- Fill lookup tables.
+
 INSERT INTO `levels` (`name`)
 SELECT DISTINCT `level` FROM `csv_source` ORDER BY `level`;
 
@@ -2617,13 +2611,12 @@ SELECT DISTINCT `topic` FROM `csv_source` ORDER BY `topic`;
 INSERT INTO `parts_of_speech` (`name`)
 SELECT DISTINCT `part_of_speech` FROM `csv_source` ORDER BY `part_of_speech`;
 
--- Store each distinct word + part of speech once.
+
 INSERT INTO `words` (`word`, `part_of_speech_id`)
 SELECT DISTINCT s.`word`, p.`id`
 FROM `csv_source` s
 JOIN `parts_of_speech` p ON p.`name` = s.`part_of_speech`;
 
--- Create one vocabulary entry for every original CSV row.
 INSERT INTO `vocabulary_entries` (`word_id`, `level_id`, `topic_id`, `meaning`, `example`, `url`)
 SELECT w.`id`, l.`id`, t.`id`, s.`meaning`, s.`example`, s.`url`
 FROM `csv_source` s
@@ -2632,10 +2625,10 @@ JOIN `words` w ON w.`word` = s.`word` AND w.`part_of_speech_id` = p.`id`
 JOIN `levels` l ON l.`name` = s.`level`
 JOIN `topics` t ON t.`name` = s.`topic`;
 
--- Remove the temporary import table after successful import.
+
 DROP TABLE `csv_source`;
 
--- Quick checks:
+
 SELECT COUNT(*) AS vocabulary_entries_count FROM `vocabulary_entries`;
 SELECT l.`name` AS level, COUNT(*) AS entries_count
 FROM `vocabulary_entries` e
@@ -2643,9 +2636,7 @@ JOIN `levels` l ON l.`id` = e.`level_id`
 GROUP BY l.`name` ORDER BY l.`name`;
 
 
--- Application tables added for the word-search project.
--- Registration can be implemented later; user_id is nullable so guest puzzles
--- can also be stored before authentication is added to the application.
+
 CREATE TABLE `users` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `username` VARCHAR(80) NOT NULL,
@@ -2672,7 +2663,6 @@ CREATE TABLE `puzzles` (
   CONSTRAINT `fk_puzzles_topic` FOREIGN KEY (`topic_id`) REFERENCES `topics` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Words selected for each puzzle and their positions on the grid.
 CREATE TABLE `puzzle_words` (
   `puzzle_id` INT UNSIGNED NOT NULL,
   `vocabulary_entry_id` INT UNSIGNED NOT NULL,
@@ -2684,8 +2674,7 @@ CREATE TABLE `puzzle_words` (
   CONSTRAINT `fk_puzzle_words_puzzle` FOREIGN KEY (`puzzle_id`) REFERENCES `puzzles` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_puzzle_words_entry` FOREIGN KEY (`vocabulary_entry_id`) REFERENCES `vocabulary_entries` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- Final checks for the imported vocabulary and the new application tables.
+--- Проверка
 SELECT COUNT(*) AS vocabulary_entries_count FROM `vocabulary_entries`;
 SELECT COUNT(*) AS topics_count FROM `topics`;
 SELECT COUNT(*) AS levels_count FROM `levels`;
